@@ -454,6 +454,7 @@ export default function InvoicesPage() {
             // Prefer server-side AI if available
             if (API_BASE) {
                 const token = await obtainToken();
+                // server gives up at 40s; abort just after so "Generating…" can't hang forever
                 const aiRes = await fetch(`${API_BASE}/api/ai/generate`, {
                     method: "POST",
                     headers: {
@@ -461,6 +462,12 @@ export default function InvoicesPage() {
                         ...(token ? { Authorization: `Bearer ${token}` } : {}),
                     },
                     body: JSON.stringify({ prompt: rawText }),
+                    signal: AbortSignal.timeout(45000),
+                }).catch((err) => {
+                    if (err?.name === "TimeoutError" || err?.name === "AbortError") {
+                        throw new Error("The AI took too long to respond. Please try again.");
+                    }
+                    throw err;
                 });
 
                 const bodyText = await aiRes.text().catch(() => null);

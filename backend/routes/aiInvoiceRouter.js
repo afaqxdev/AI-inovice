@@ -161,11 +161,22 @@ function classifyGeminiError(err) {
   };
 }
 
-async function tryGenerateWithModel(modelName, prompt) {
-  const response = await ai.models.generateContent({
-    model: modelName,
-    contents: prompt,
+// Whole request (all fallback models together) must answer within this; the client aborts at 45s.
+const AI_TIMEOUT_MS = 40_000;
+
+async function tryGenerateWithModel(modelName, prompt, timeoutMs) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const err = new Error(`Model ${modelName} timed out`);
+      err.isTimeout = true;
+      reject(err);
+    }, timeoutMs);
   });
+  const response = await Promise.race([
+    ai.models.generateContent({ model: modelName, contents: prompt }),
+    timeout,
+  ]).finally(() => clearTimeout(timer));
 
   const text = extractTextFromResponse(response);
 
@@ -213,9 +224,17 @@ aiInvoiceRouter.post("/generate", async (req, res) => {
     let usedModel = null;
     let fatalError = null;
 
+    const deadline = Date.now() + AI_TIMEOUT_MS;
+    let timedOut = false;
+
     for (const modelName of MODEL_CANDIDATES) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) {
+        timedOut = true;
+        break;
+      }
       try {
-        const result = await tryGenerateWithModel(modelName, fullPrompt);
+        const result = await tryGenerateWithModel(modelName, fullPrompt, remaining);
         lastText = result.text;
         usedModel = result.modelName;
         break;
@@ -225,6 +244,11 @@ aiInvoiceRouter.post("/generate", async (req, res) => {
         console.warn(`Model ${modelName} failed:`, classified.message);
 
         lastError = err;
+
+        if (err?.isTimeout) {
+          timedOut = true;
+          break;
+        }
 
         // Stop immediately for key problems
         if (
@@ -245,6 +269,14 @@ aiInvoiceRouter.post("/generate", async (req, res) => {
         success: false,
         message: fatalError.message,
         errorType: fatalError.type,
+      });
+    }
+
+    if (!lastText && timedOut) {
+      return res.status(504).json({
+        success: false,
+        message: "The AI service took too long to respond. Please try again.",
+        errorType: "TIMEOUT",
       });
     }
 
