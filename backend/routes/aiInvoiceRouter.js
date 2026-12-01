@@ -18,11 +18,12 @@ if (!API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: API_KEY });
 
-// Use only valid/current model names you want to try
+// Tried in order; a busy (503) model falls through to the next.
+// 2.5 models are closed to new API keys (404 "no longer available to new users").
 const MODEL_CANDIDATES = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.5-pro",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
 ];
 
 function buildInvoicePrompt(promptText) {
