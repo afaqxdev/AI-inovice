@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Invoice from "../models/invoiceModel.js";
 import path from "path";
+import { toYMD } from "../utils/dueDate.js";
 
 const API_BASE = "http://localhost:4000";
 
@@ -115,11 +116,10 @@ function normalizeClient(clientValue) {
 
 async function generateUniqueInvoiceNumber(attempts = 8) {
   for (let i = 0; i < attempts; i++) {
-    const ts = Date.now().toString();
-    const suffix = Math.floor(Math.random() * 900000)
-      .toString()
-      .padStart(6, "0");
-    const candidate = `INV-${ts.slice(-6)}-${suffix}`;
+    // same INV-YYYYMMDD-XXXX format the Create Invoice form generates
+    const datePart = toYMD(new Date()).replace(/-/g, "");
+    const rand = Math.floor(Math.random() * 9000) + 1000;
+    const candidate = `INV-${datePart}-${rand}`;
 
     const exists = await Invoice.exists({ invoiceNumber: candidate });
     if (!exists) return candidate;

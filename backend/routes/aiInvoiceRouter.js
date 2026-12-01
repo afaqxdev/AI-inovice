@@ -2,6 +2,7 @@ import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
 import { requireAuth } from "../middleware/requireAuth.js";
+import { dueDateFromPrompt, toYMD } from "../utils/dueDate.js";
 
 dotenv.config();
 
@@ -26,10 +27,9 @@ const MODEL_CANDIDATES = [
   "gemini-flash-latest",
 ];
 
-function buildInvoicePrompt(promptText) {
+function buildInvoicePrompt(promptText, today) {
   const invoiceTemplate = {
-    invoiceNumber: `INV-${Math.floor(Math.random() * 9000) + 1000}`,
-    issueDate: new Date().toISOString().slice(0, 10),
+    issueDate: today,
     dueDate: "",
     fromBusinessName: "",
     fromEmail: "",
@@ -63,7 +63,7 @@ Task:
 - Do not return code fences.
 - Do not return explanations.
 - The JSON must include all fields from the schema below, even if empty.
-- Dates must be in YYYY-MM-DD format.
+- Dates must be in YYYY-MM-DD format. Today is ${today}.
 - qty, unitPrice, and taxPercent must be numbers.
 
 Schema:
@@ -205,7 +205,8 @@ aiInvoiceRouter.post("/generate", async (req, res) => {
       });
     }
 
-    const fullPrompt = buildInvoicePrompt(String(prompt).trim());
+    const today = toYMD(new Date());
+    const fullPrompt = buildInvoicePrompt(String(prompt).trim(), today);
 
     let lastError = null;
     let lastText = null;
@@ -282,6 +283,13 @@ aiInvoiceRouter.post("/generate", async (req, res) => {
         raw: lastText,
       });
     }
+
+    // Never trust model dates/numbers: issueDate is today, relative due phrases are
+    // computed here, and the invoice create route generates the invoice number.
+    const aiDue = /^\d{4}-\d{2}-\d{2}$/.test(data.dueDate || "") ? data.dueDate : "";
+    data.issueDate = today;
+    data.dueDate = dueDateFromPrompt(prompt, new Date()) || (aiDue >= today ? aiDue : "");
+    delete data.invoiceNumber;
 
     return res.status(200).json({
       success: true,
