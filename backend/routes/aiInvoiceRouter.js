@@ -1,10 +1,14 @@
 import express from "express";
 import { GoogleGenAI } from "@google/genai";
 import dotenv from "dotenv";
+import { requireAuth } from "../middleware/requireAuth.js";
 
 dotenv.config();
 
 const aiInvoiceRouter = express.Router();
+
+// Gemini calls cost money: logged-in users only
+aiInvoiceRouter.use(requireAuth);
 
 const API_KEY = process.env.GEMINI_API_KEY;
 

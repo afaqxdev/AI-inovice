@@ -36,6 +36,16 @@ app.get("/", (req, res) => {
   res.send("API WORKING");
 });
 
+// JSON errors instead of Express's HTML stack trace (e.g. MulterError)
+app.use((err, req, res, next) => {
+  console.error(err);
+  const status = err.name === "MulterError" ? 400 : err.status || 500;
+  res.status(status).json({
+    success: false,
+    message: status === 500 ? "Server error" : err.message,
+  });
+});
+
 app.listen(port, () => {
   console.log(`Server Started on http://localhost:${port}`);
 });

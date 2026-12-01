@@ -253,7 +253,12 @@ export default function CreateInvoice() {
       const copy = arr.slice();
       const it = { ...(copy[idx] || {}) };
       if (key === "description") it.description = value;
-      else it[key] = Number(value) || 0;
+      else if (typeof value === "number") it[key] = value;
+      else {
+        // keep raw text while typing so "19." isn't collapsed to 19; inputs normalize on blur
+        if (!/^\d*\.?\d*$/.test(value)) return arr;
+        it[key] = value;
+      }
       copy[idx] = it;
       setInvoice((inv) => (inv ? { ...inv, items: copy } : inv));
       return copy;
@@ -1223,6 +1228,7 @@ export default function CreateInvoice() {
                         className={createInvoiceStyles.itemsNumberInput}
                         value={String(it?.qty ?? "")}
                         onChange={(e) => updateItem(idx, "qty", e.target.value)}
+                        onBlur={(e) => updateItem(idx, "qty", Number(e.target.value) || 0)}
                         title={String(it?.qty ?? "")}
                         aria-label={`Item ${idx + 1} quantity`}
                       />
@@ -1244,6 +1250,9 @@ export default function CreateInvoice() {
                         value={String(it?.unitPrice ?? "")}
                         onChange={(e) =>
                           updateItem(idx, "unitPrice", e.target.value)
+                        }
+                        onBlur={(e) =>
+                          updateItem(idx, "unitPrice", Number(e.target.value) || 0)
                         }
                         title={String(it?.unitPrice ?? "")}
                         aria-label={`Item ${idx + 1} unit price`}

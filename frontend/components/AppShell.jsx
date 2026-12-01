@@ -264,6 +264,7 @@ const AppShell = ({ children }) => {
           </div>
         </aside>
         {/* mobile view */}
+        {mobileOpen && (
         <div className={appShellStyles.mobileOverlay}>
           <div
             className={appShellStyles.mobileBackdrop}
@@ -350,7 +351,7 @@ const AppShell = ({ children }) => {
             </div>
           </div>
         </div>
-        {/* )} */}
+        )}
         {/* Main Content  Navbar*/}
         <div className='flex-1 min-w-0' style={{
           position: "relative",

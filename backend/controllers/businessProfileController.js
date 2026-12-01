@@ -86,7 +86,7 @@ export async function updateBusinessProfile(req,res){
 
       const existing = await BusinessProfile.findById(id);
       if(!existing) return res.status(404).json({
-        success:false.valueOf,
+        success:false,
         message: "Business profile not found"
       })
 
